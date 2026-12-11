@@ -86,7 +86,7 @@ static Binding* alloc_bind(Config* cfg, Binding bind)
 {
 	for (int i = 0; i < cfg->n_binds; i++) {
 		Binding* b = &cfg->binds[i];
-		if (b->mods == bind.mods && b->keysym == bind.keysym) {
+		if (b->mods == bind.mods && b->keysym == bind.keysym && b->press_release == bind.press_release) {
 			if (b->type == TYPE_CMD)
 				free(b->action.cmd);
 			*b = bind;
@@ -182,9 +182,21 @@ static void parse_binding(Config* cfg, const char* key, char* value, int line)
 	*action++ = '\0';
 	action = strip(action);
 
+	/* parse press/release prefix: "press mod+key" or "release mod+key" */
+	char* key_part = strip(value);
 	KeySym keysym;
 	Binding bind = { 0 };
-	bind.mods = parse_combo(strip(value), cfg, &keysym);
+	bind.press_release = BIND_PRESS; 
+
+	if (!strncmp(key_part, "press ", 6)) {
+		bind.press_release = BIND_PRESS;
+		key_part = strip(key_part + 6);
+	} else if (!strncmp(key_part, "release ", 8)) {
+		bind.press_release = BIND_RELEASE;
+		key_part = strip(key_part + 8);
+	}
+
+	bind.mods = parse_combo(key_part, cfg, &keysym);
 	if (keysym == NoSymbol) {
 		wlog("config:%d: bad key in '%s'", line, value);
 		return;

@@ -31,6 +31,7 @@
 #include <X11/Xutil.h>
 
 #include <X11/extensions/Xinerama.h>
+#include <X11/XKBlib.h>
 #include <X11/Xcursor/Xcursor.h>
 
 #include "common.h"
@@ -91,6 +92,7 @@ static void on_config_req(XEvent* xev);
 static void on_destroy_ntf(XEvent* xev);
 static void on_dummy(XEvent* xev);
 static void on_keypress(XEvent* xev);
+static void on_keyrelease(XEvent* xev);
 static void on_map_req(XEvent* xev);
 static void on_mapping_ntf(XEvent* xev);
 static void on_motion(XEvent* xev);
@@ -216,6 +218,7 @@ static Bool running = False;
 static Bool global_floating = False;
 static Mask numlock_mask = 0;
 static Mask mode_switch_mask = 0;
+
 
 static Client* add_client(Window w, Bool floating, int ws)
 {
@@ -1214,6 +1217,29 @@ static void on_keypress(XEvent* xev)
 
 	for (int i = 0; i < cfg.n_binds; i++) {
 		Binding* bind = &cfg.binds[i];
+		if (bind->press_release != BIND_PRESS)
+			continue;
+		if (bind->keycode == code && clean_mask(bind->mods) == mods) {
+			switch (bind->type) {
+				case TYPE_CMD: spawn(bind->action.cmd); break;
+				case TYPE_FUNC: if (bind->action.fn) bind->action.fn(); break;
+				case TYPE_WS_CHANGE: change_workspace(bind->action.ws); break;
+				case TYPE_WS_MOVE: move_to_workspace(get_focused(), bind->action.ws); break;
+			}
+			return;
+		}
+	}
+}
+
+static void on_keyrelease(XEvent* xev)
+{
+	KeyCode code = xev->xkey.keycode;
+	int mods = clean_mask(xev->xkey.state);
+
+	for (int i = 0; i < cfg.n_binds; i++) {
+		Binding* bind = &cfg.binds[i];
+		if (bind->press_release != BIND_RELEASE)
+			continue;
 		if (bind->keycode == code && clean_mask(bind->mods) == mods) {
 			switch (bind->type) {
 				case TYPE_CMD: spawn(bind->action.cmd); break;
@@ -1790,6 +1816,9 @@ static void setup(void)
 		die(E_DISPLAY, NULL);
 	root = XDefaultRootWindow(dpy);
 
+	Bool supported = False;
+	XkbSetDetectableAutoRepeat(dpy, True, &supported);
+
 	setup_atoms();
 	other_wm();
 	init_defaults();
@@ -1817,7 +1846,7 @@ static void setup(void)
 
 	/* select events wm should look for on root */
 	Mask wm_masks = StructureNotifyMask | SubstructureRedirectMask | SubstructureNotifyMask |
-	                KeyPressMask | PropertyChangeMask;
+	                KeyPressMask | KeyReleaseMask | PropertyChangeMask;
 	select_input(root, wm_masks);
 
 	/* grab mouse button events on root window */
@@ -1836,6 +1865,7 @@ static void setup(void)
 	evtable[ConfigureRequest] = on_config_req;
 	evtable[DestroyNotify] = on_destroy_ntf;
 	evtable[KeyPress] = on_keypress;
+	evtable[KeyRelease] = on_keyrelease;
 	evtable[MappingNotify] = on_mapping_ntf;
 	evtable[MapRequest] = on_map_req;
 	evtable[MotionNotify] = on_motion;
