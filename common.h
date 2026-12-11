@@ -40,6 +40,11 @@ enum {
 	TYPE_CMD = 3,
 };
 
+enum {
+	BIND_PRESS = 0,
+	BIND_RELEASE = 1,
+};
+
 typedef enum { DRAG_NONE, DRAG_MOVE, DRAG_RESIZE } DragMode;
 typedef enum { LIST_TILED, LIST_FLOATING, LIST_PINNED, LIST_COUNT } ListType;
 typedef enum { WINDOW_NORMAL, WINDOW_FLOAT, WINDOW_DOCK } WindowType;
@@ -69,6 +74,7 @@ struct Binding {
 	KeyCode keycode;
 	Action action;
 	int type;
+	int press_release; /* BIND_PRESS or BIND_RELEASE */
 };
 
 struct Client {
